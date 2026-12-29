@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#4f0097">
+  <meta name="description" content="JP College of Arts and Science, Tenkasi — result lookup by register number.">
+  <title>Result Publication Portal | JP College of Arts and Science, Tenkasi</title>
+  <link rel="icon" type="image/png" href="./assets/images/jp-college-logo.png">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <div class="page-shell">
+    <header class="site-header">
+      <div class="header-inner">
+        <a class="brand" href="./" aria-label="JP College result portal home">
+          <img
+            class="brand-logo"
+            src="./assets/images/jp-college-logo.png"
+            alt="JP College of Arts and Science emblem"
+            width="88"
+            height="93"
+          >
+          <span class="brand-copy">
+            <span class="brand-title">JP College of Arts and Science</span>
+            <span class="brand-tagline">Autonomous &middot; Ayikudy, Tenkasi &ndash; 627852</span>
+            <span class="brand-affiliation">Affiliated to Manonmaniam Sundaranar University, Tirunelveli</span>
+          </span>
+        </a>
+        <span class="portal-pill">
+          <span class="portal-dot" aria-hidden="true"></span>
+          Result Portal
+        </span>
+      </div>
+    </header>
+
+    <main id="main-content" class="page-main">
+      <!-- Lookup view -->
+      <section id="lookup-view" class="lookup-view" aria-labelledby="lookup-title">
+        <div class="lookup-intro">
+          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>Examination Results</p>
+          <h1 id="lookup-title">Check your result</h1>
+          <p class="lookup-lead">
+            Enter your register number to view your consolidated result and grades.
+          </p>
+        </div>
+
+        <form id="lookup-form" class="lookup-card" novalidate>
+          <div class="card-accent" aria-hidden="true"></div>
+
+          <div class="lookup-card-head">
+            <span class="lookup-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"></path>
+                <path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5A2.5 2.5 0 0 1 4 20.5z"></path>
+                <path d="M8 7.5h8M8 11h5"></path>
+              </svg>
+            </span>
+            <div>
+              <h2>Result lookup</h2>
+              <p>Use the register number printed on your hall ticket.</p>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="register-number">Register Number</label>
+            <div class="input-group">
+              <input
+                id="register-number"
+                name="registerNumber"
+                type="text"
+                inputmode="text"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+                maxlength="64"
+                placeholder="Enter your register number"
+                aria-describedby="register-error register-help"
+                required
+              >
+              <button id="lookup-submit" class="btn btn-primary lookup-submit" type="submit">
+                <span class="spinner" aria-hidden="true"></span>
+                <span class="btn-text">View Result</span>
+                <svg class="btn-arrow" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M5 12h14M13 6l6 6-6 6"></path>
+                </svg>
+              </button>
+            </div>
+            <p id="register-help" class="field-help">Results are fetched live from the college result data.</p>
+            <p id="register-error" class="field-error" role="alert" hidden></p>
+          </div>
+
+          <div id="lookup-notice" class="notice" role="alert" hidden></div>
+        </form>
+
+        <ul class="lookup-points" aria-label="Result portal information">
+          <li>
+            <span class="point-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 3l7 3v5c0 4.7-2.9 8.4-7 10-4.1-1.6-7-5.3-7-10V6z"></path>
+                <path d="M9 12l2 2 4-4"></path>
+              </svg>
+            </span>
+            <span><strong>Only your result</strong> is displayed for the register number you enter.</span>
+          </li>
+          <li>
+            <span class="point-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M6 9V3h12v6"></path>
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                <rect x="6" y="14" width="12" height="7" rx="1"></rect>
+              </svg>
+            </span>
+            <span>Print your result or save it as a PDF from the result page.</span>
+          </li>
+        </ul>
+      </section>
+
+      <!-- Result view -->
+      <section id="result-view" class="result-view" aria-label="Student result" hidden>
+        <div id="result-content"></div>
+
+        <div class="result-actions">
+          <button id="new-search" class="btn btn-secondary" type="button">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M19 12H5M11 18l-6-6 6-6"></path>
+            </svg>
+            Check Another Result
+          </button>
+          <button id="print-result" class="btn btn-primary" type="button">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 9V3h12v6"></path>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+              <rect x="6" y="14" width="12" height="7" rx="1"></rect>
+            </svg>
+            Print / Save as PDF
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <p>JP College of Arts and Science, Tenkasi <span aria-hidden="true">&middot;</span> Result Publication Portal</p>
+    </footer>
+  </div>
+
+  <noscript>
+    <div class="noscript">
+      <strong>JavaScript is required.</strong>
+      This result portal needs JavaScript enabled to read the college result data.
+    </div>
+  </noscript>
+
+  <!-- Statement markup. All CSV values are inserted with textContent in app.js. -->
+  <template id="result-template">
+    <article class="statement" aria-labelledby="statement-heading">
+      <header class="statement-letterhead">
+        <img
+          class="statement-logo"
+          src="./assets/images/jp-college-logo.png"
+          alt="JP College of Arts and Science emblem"
+          width="96"
+          height="102"
+        >
+        <div class="statement-college">
+          <p class="statement-college-name">JP College of Arts and Science</p>
+          <p class="statement-autonomous">(Autonomous)</p>
+          <p class="statement-managed">Run by DMI Sisters &middot; Ayikudy, Tenkasi &ndash; 627852</p>
+          <p class="statement-affiliation">Affiliated to Manonmaniam Sundaranar University, Tirunelveli</p>
+        </div>
+      </header>
+
+      <div class="statement-divider" aria-hidden="true">
+        <span></span>
+      </div>
+
+      <div class="statement-meta">
+        <p class="statement-year" data-field="academic-year"></p>
+        <h1 class="statement-heading" id="statement-heading" tabindex="-1" data-field="result-title">Consolidated Result and Grade Details</h1>
+        <p class="statement-dept" data-field="department"></p>
+      </div>
+
+      <dl class="student-details">
+        <div class="detail-item">
+          <dt>Register Number</dt>
+          <dd data-field="register"></dd>
+        </div>
+        <div class="detail-item">
+          <dt>Name of the Student</dt>
+          <dd data-field="name"></dd>
+        </div>
+        <div class="detail-item detail-item--wide" data-detail="department">
+          <dt>Department</dt>
+          <dd data-field="department"></dd>
+        </div>
+      </dl>
+
+      <p class="table-hint" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M5 12h14M8 9l-3 3 3 3M16 9l3 3-3 3"></path>
+        </svg>
+        Swipe sideways to see all columns
+      </p>
+
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Subject-wise results">
+        <table class="result-table">
+          <caption class="sr-only">Subject-wise result</caption>
+          <thead>
+            <tr>
+              <th scope="col" class="col-sno">S.No</th>
+              <th scope="col" class="col-code">Subject Code</th>
+              <th scope="col" class="col-title">Subject Title</th>
+              <th scope="col" class="col-grade">Grade</th>
+              <th scope="col" class="col-result">Result</th>
+            </tr>
+          </thead>
+          <tbody data-rows></tbody>
+        </table>
+      </div>
+
+      <footer class="statement-footer">
+        <p class="end-mark"><span aria-hidden="true">&mdash;</span> End of the Statement <span aria-hidden="true">&mdash;</span></p>
+
+        <div class="grade-key">
+          <table class="grade-table">
+            <caption class="sr-only">Grading scale</caption>
+            <thead>
+              <tr>
+                <th scope="col" class="key-sno">S.No</th>
+                <th scope="col" class="key-percentage">Percentage of Mark</th>
+                <th scope="col" class="key-letter">Letter Grade</th>
+                <th scope="col" class="key-points">Grade Point</th>
+                <th scope="col" class="key-performance">Performance</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="key-sno">1</td>
+                <td>90 &ndash; 100</td>
+                <td><strong>O+</strong></td>
+                <td>10</td>
+                <td>Outstanding</td>
+              </tr>
+              <tr>
+                <td class="key-sno">2</td>
+                <td>80 &ndash; 89</td>
+                <td><strong>O</strong></td>
+                <td>9</td>
+                <td>Excellent</td>
+              </tr>
+              <tr>
+                <td class="key-sno">3</td>
+                <td>70 &ndash; 79</td>
+                <td><strong>A+</strong></td>
+                <td>8</td>
+                <td>Very Good</td>
+              </tr>
+              <tr>
+                <td class="key-sno">4</td>
+                <td>60 &ndash; 69</td>
+                <td><strong>A</strong></td>
+                <td>7</td>
+                <td>Good</td>
+              </tr>
+              <tr>
+                <td class="key-sno">5</td>
+                <td>55 &ndash; 59</td>
+                <td><strong>B+</strong></td>
+                <td>6</td>
+                <td>Above Average</td>
+              </tr>
+              <tr>
+                <td class="key-sno">6</td>
+                <td>50 &ndash; 54</td>
+                <td><strong>B</strong></td>
+                <td>5</td>
+                <td>Pass</td>
+              </tr>
+              <tr>
+                <td class="key-sno">7</td>
+                <td>0 &ndash; 49</td>
+                <td><strong>RA</strong></td>
+                <td>&ndash;</td>
+                <td>Re Appear</td>
+              </tr>
+              <tr>
+                <td class="key-sno">8</td>
+                <td>Absent</td>
+                <td><strong>AA</strong></td>
+                <td>&ndash;</td>
+                <td>Absent</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="statement-notes">
+          <p class="disclaimer">
+            <strong>Note:</strong>
+            <span data-field="disclaimer"></span>
+          </p>
+          <p class="result-hints">
+            (Hints: P &ndash; Pass, WW &ndash; With Held, MM &ndash; Malpractice, RA &ndash; Re Appear, AA &ndash; Absent)
+          </p>
+        </div>
+      </footer>
+    </article>
+  </template>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
