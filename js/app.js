@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
-import { decodeCsvBytes } from './csv.js';
-import { lookupStudent, parseResultCsv } from './results.js';
+import { loadResultFiles } from './loader.js';
+import { lookupStudent } from './results.js';
 
 const HOME_TITLE = document.title;
 
@@ -83,48 +83,6 @@ function showNotice(kind, heading, message) {
   els.notice.hidden = false;
 }
 
-function describeError(error) {
-  if (error && typeof error === 'object') {
-    return `${error.name || 'Error'}: ${error.message || String(error)}`;
-  }
-  return String(error);
-}
-
-/**
- * Fetch every configured CSV fresh. A timestamp plus cache: "no-store"
- * makes sure an updated CSV is picked up on the very next lookup.
- */
-async function fetchParsedResults() {
-  if (!Array.isArray(CONFIG.dataFiles) || CONFIG.dataFiles.length === 0) {
-    throw new Error('No CSV data files are configured.');
-  }
-
-  return Promise.all(
-    CONFIG.dataFiles.map(async (path) => {
-      const url = new URL(path, document.baseURI);
-      url.searchParams.set('_', `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
-
-      let response;
-      try {
-        response = await fetch(url, {
-          cache: 'no-store',
-          headers: { Accept: 'text/csv,text/plain;q=0.9,*/*;q=0.1' },
-        });
-      } catch (error) {
-        throw new Error(`Could not fetch "${path}" (${describeError(error)}).`);
-      }
-
-      if (!response.ok) {
-        throw new Error(`Could not fetch "${path}" (HTTP ${response.status}).`);
-      }
-
-      const bytes = await response.arrayBuffer();
-      const text = decodeCsvBytes(bytes);
-      return parseResultCsv(text, path);
-    }),
-  );
-}
-
 async function handleSubmit(event) {
   event.preventDefault();
 
@@ -144,26 +102,48 @@ async function handleSubmit(event) {
   setLoading(true);
 
   try {
-    const parsedFiles = await fetchParsedResults();
+    // Fetch the manifest and every class CSV fresh on each lookup.
+    const { parsedFiles, failedFiles, ignoredFiles } = await loadResultFiles({
+      manifestUrl: CONFIG.resultsManifest,
+      baseUrl: document.baseURI,
+    });
+
+    ignoredFiles.forEach((name) => {
+      console.warn(`[Result Portal] Ignored invalid or duplicate manifest entry: ${name}`);
+    });
+
+    failedFiles.forEach(({ name, error }) => {
+      console.error(`[Result Portal] Skipped class file "${name}":`, error);
+    });
+
     const lookup = lookupStudent(parsedFiles, registerNo);
 
     if (lookup.status === 'ok') {
+      // A clear match is displayed even if another class file failed to load.
       els.input.value = '';
       showResult(lookup.student);
       return;
     }
 
-    if (lookup.status === 'not-found') {
-      showNotice(
-        'warning',
-        'No result found',
-        'No student record was found for this register number. Check the number and try again.',
-      );
-    } else if (lookup.status === 'ambiguous') {
+    if (lookup.status === 'ambiguous') {
       showNotice(
         'warning',
         'Result not displayed',
         'More than one student record matches this register number, so the result cannot be shown. Please contact the exam cell.',
+      );
+    } else if (failedFiles.length > 0) {
+      // A missing/malformed class file means a complete search was not possible,
+      // so "No result found" would be misleading.
+      showNotice(
+        'warning',
+        'Result unavailable',
+        'Some class result files could not be loaded, so a complete check was not possible. Please try again in a moment or contact the exam cell.',
+      );
+    } else if (lookup.status === 'not-found') {
+      showNotice(
+        'warning',
+        'No result found',
+        'No student record was found for this register number. Check the number and try again.',
       );
     } else {
       showNotice(
