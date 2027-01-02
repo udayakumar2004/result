@@ -212,18 +212,21 @@ function readSubjectBlocks(headingRow, subheaderRow, base) {
 }
 
 /**
- * Parse one consolidated result CSV into a lookup-able result set.
+ * Parse a two-dimensional array of cells from any source (CSV or an Excel
+ * worksheet) into a lookup-able result set.
  *
- * @param {string} text CSV text
- * @param {string} [sourceName] file path used in error messages
+ * @param {string[][]} rows
+ * @param {string} [sourceName] file/sheet name used in error messages
  */
-export function parseResultCsv(text, sourceName = 'result.csv') {
-  const rows = parseCsv(text);
+export function parseResultRows(rows, sourceName = 'result.csv') {
+  if (!Array.isArray(rows)) {
+    throw new ResultDataError('Result rows must be an array.', 'INVALID_ROWS', { source: sourceName });
+  }
 
   const found = findHeaderRow(rows);
   if (!found) {
     throw new ResultDataError(
-      'CSV header is missing "Register Number" or "Name of the Student".',
+      'Result sheet header is missing "Register Number" or "Name of the Student".',
       'MISSING_HEADER',
       { source: sourceName },
     );
@@ -235,7 +238,7 @@ export function parseResultCsv(text, sourceName = 'result.csv') {
 
   if (subheaderIndex === -1) {
     throw new ResultDataError(
-      'CSV is missing the subject subheader row.',
+      'Result sheet is missing the subject subheader row.',
       'MISSING_SUBHEADER',
       { source: sourceName },
     );
@@ -282,7 +285,7 @@ export function parseResultCsv(text, sourceName = 'result.csv') {
 
     if (!rawRegister || !name) {
       throw new ResultDataError(
-        `CSV row ${r + 1} has subject data but is missing a register number or student name.`,
+        `Row ${r + 1} has subject data but is missing a register number or student name.`,
         'MALFORMED_ROW',
         { row: r + 1, source: sourceName },
       );
@@ -320,6 +323,16 @@ export function parseResultCsv(text, sourceName = 'result.csv') {
     students,
     hasInexactRegisters,
   };
+}
+
+/**
+ * Parse one consolidated result CSV into a lookup-able result set.
+ *
+ * @param {string} text CSV text
+ * @param {string} [sourceName] file path used in error messages
+ */
+export function parseResultCsv(text, sourceName = 'result.csv') {
+  return parseResultRows(parseCsv(text), sourceName);
 }
 
 function metaFingerprint(meta) {

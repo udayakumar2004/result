@@ -73,7 +73,8 @@
 
   <script type="module">
     import { decodeCsvBytes, parseCsv } from './js/csv.js';
-    import { isSafeCsvFilename, loadResultFiles } from './js/loader.js';
+    import { ensureSheetJs, parseResultWorkbook } from './js/excel.js';
+    import { isSafeResultFilename, loadResultFiles } from './js/loader.js';
     import {
       ResultDataError,
       isScientificNotation,
@@ -546,22 +547,36 @@
     /* Results-folder manifest loader                                      */
     /* ------------------------------------------------------------------ */
 
-    test('Manifest filenames are restricted to plain .csv names', () => {
-      for (const good of ['result.csv', 'result2.csv', 'Class 2.csv', '2026-27_BCA.CSV']) {
-        assert(isSafeCsvFilename(good), `Should accept "${good}"`);
+    test('Manifest filenames are restricted to plain .csv, .xlsx and .xls names', () => {
+      for (const good of ['result.csv', 'result2.csv', 'Class 2.csv', '2026-27_BCA.CSV', 'maths.xlsx', 'Physics Final.XLS', 'class 3.xls']) {
+        assert(isSafeResultFilename(good), `Should accept "${good}"`);
       }
-      for (const bad of ['', ' result.csv', 'result.csv ', '../secret.csv', 'sub/result.csv', 'sub\\result.csv', 'result.txt', 'index.json', '.', '..', 'result.csv?x=1', null, 42]) {
-        assert(!isSafeCsvFilename(bad), `Should reject ${JSON.stringify(bad)}`);
+      for (const bad of ['', ' result.csv', 'result.csv ', '../secret.csv', 'sub/result.csv', 'sub\\result.csv', 'result.txt', 'index.json', 'macro.xlsm', 'book.xlsb', '~$result.xlsx', '.hidden.xlsx', '.', '..', 'result.csv?x=1', null, 42]) {
+        assert(!isSafeResultFilename(bad), `Should reject ${JSON.stringify(bad)}`);
       }
     });
 
-    function fakeBytesResponse(text, status = 200) {
-      const bytes = new TextEncoder().encode(text);
+    function fakeBinaryResponse(bytes, status = 200) {
+      const copy = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
       return {
         ok: status >= 200 && status < 300,
         status,
-        arrayBuffer: async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+        arrayBuffer: async () => copy.buffer.slice(copy.byteOffset, copy.byteOffset + copy.byteLength),
       };
+    }
+
+    function fakeBytesResponse(text, status = 200) {
+      return fakeBinaryResponse(new TextEncoder().encode(text), status);
+    }
+
+    async function buildWorkbookBytes(sheets) {
+      const XLSX = await ensureSheetJs();
+      const workbook = XLSX.utils.book_new();
+      for (const { name, rows } of sheets) {
+        XLSX.utils.book_append_sheet(workbook, XLSX.utils.aoa_to_sheet(rows), name);
+      }
+      const bytes = new Uint8Array(XLSX.write(workbook, { type: 'array', bookType: 'xlsx' }));
+      return { XLSX, bytes };
     }
 
     test('Loader fetches every listed class CSV, isolates bad files and skips invalid or duplicate entries', async () => {
@@ -623,7 +638,7 @@
       assert(requested.some((url) => url.includes('/app/results/index.json?')), 'Manifest URL should be requested');
       assert(requested.some((url) => url.includes('/app/results/class-a.csv?')), 'Class CSV URL should be requested');
       assert(!requested.some((url) => url.includes('secret')), 'Unsafe filename must never be requested');
-      assert(!requested.some((url) => url.includes('notes.txt')), 'Non-CSV filename must never be requested');
+      assert(!requested.some((url) => url.includes('notes.txt')), 'Unsupported filename must never be requested');
 
       const studentA = lookupStudent(loaded.parsedFiles, 'MCA1001');
       eq(studentA.status, 'ok');
@@ -680,6 +695,168 @@
     });
 
     /* ------------------------------------------------------------------ */
+    /* Excel workbooks (.xlsx / .xls)                                      */
+    /* ------------------------------------------------------------------ */
+
+    test('Excel workbook: valid sheets are parsed separately, supporting sheets are ignored, and CSV + Excel work together', async () => {
+      const classA = buildCsv({
+        meta: { ...DEFAULT_META, department: 'Department of Maths (PG)' },
+        subjects: ['26PCMA11 Group Theory'],
+        rows: [{ sno: '1', register: 'MCA1001', name: 'CLASS A STUDENT', marks: [m('40', '41', '81', 'Pass', 'A+')] }],
+      });
+      const mathsSheet = buildCsv({
+        meta: { ...DEFAULT_META, department: 'Department of Maths (PG)' },
+        subjects: ['26PCMA11 Group Theory', '26PCMA12 Real Analysis \u2013 I'],
+        rows: [{
+          sno: '1',
+          register: 'MEX1001',
+          name: 'EXCEL MATHS STUDENT',
+          marks: [m('50', '47', '97', 'Pass', 'O'), m('49', '39', '88', 'Pass', 'A+')],
+        }],
+      });
+      const physicsSheet = buildCsv({
+        meta: { ...DEFAULT_META, department: 'Department of Physics (PG)' },
+        subjects: ['26PHPH21 Classical Mechanics'],
+        rows: [{ sno: '1', register: 'MEX2001', name: 'EXCEL PHYSICS STUDENT', marks: [m('44', '46', '90', 'Pass', 'O')] }],
+      });
+      const blankTemplate = buildCsv({
+        subjects: ['26PCMA11 Group Theory'],
+        rows: [],
+      });
+
+      const { bytes } = await buildWorkbookBytes([
+        { name: 'Instructions', rows: [['How to read this workbook'], ['Use the result portal.']] },
+        { name: 'Maths', rows: parseCsv(mathsSheet) },
+        { name: 'Physics', rows: parseCsv(physicsSheet) },
+        { name: 'Blank Template', rows: parseCsv(blankTemplate) },
+      ]);
+
+      let stamp = 0;
+      const fetchImpl = async (url) => {
+        const path = new URL(url).pathname;
+        switch (path) {
+          case '/app/results/index.json':
+            return { ok: true, status: 200, json: async () => ({ files: ['class-a.csv', 'classes.xlsx'] }) };
+          case '/app/results/class-a.csv':
+            return fakeBytesResponse(classA);
+          case '/app/results/classes.xlsx':
+            return fakeBinaryResponse(bytes);
+          default:
+            return { ok: false, status: 404 };
+        }
+      };
+
+      const loaded = await loadResultFiles({
+        manifestUrl: './results/index.json',
+        baseUrl: 'https://college.example/app/index.html',
+        fetchImpl,
+        cacheBuster: () => `x${(stamp += 1)}`,
+      });
+
+      eq(loaded.failedFiles.map((file) => file.name), []);
+      eq(loaded.ignoredFiles, []);
+      eq(
+        loaded.parsedFiles.map((file) => file.source),
+        ['class-a.csv', 'classes.xlsx [Maths]', 'classes.xlsx [Physics]'],
+      );
+
+      const excelMaths = lookupStudent(loaded.parsedFiles, 'MEX1001');
+      eq(excelMaths.status, 'ok');
+      eq(excelMaths.student.name, 'EXCEL MATHS STUDENT');
+      eq(excelMaths.student.meta.department, 'Department of Maths (PG)');
+      eq(excelMaths.student.subjects, [
+        { code: '26PCMA11', title: 'Group Theory', grade: 'O', result: 'Pass' },
+        { code: '26PCMA12', title: 'Real Analysis \u2013 I', grade: 'A+', result: 'Pass' },
+      ]);
+      eq(Object.keys(excelMaths.student.subjects[0]), ['code', 'title', 'grade', 'result']);
+
+      const excelPhysics = lookupStudent(loaded.parsedFiles, 'MEX2001');
+      eq(excelPhysics.status, 'ok');
+      eq(excelPhysics.student.name, 'EXCEL PHYSICS STUDENT');
+      eq(excelPhysics.student.meta.department, 'Department of Physics (PG)');
+      eq(excelPhysics.student.subjects, [{ code: '26PHPH21', title: 'Classical Mechanics', grade: 'O', result: 'Pass' }]);
+
+      eq(lookupStudent(loaded.parsedFiles, 'MCA1001').student.name, 'CLASS A STUDENT');
+      eq(lookupStudent(loaded.parsedFiles, 'NOTFOUND').status, 'not-found');
+    });
+
+    test('Excel workbook: a malformed result sheet rejects the workbook instead of silently dropping that class', async () => {
+      const validSheet = buildCsv({
+        subjects: ['26PCMA11 Group Theory'],
+        rows: [{ sno: '1', register: 'MEX3001', name: 'VALID SHEET STUDENT', marks: [m('40', '41', '81', 'Pass', 'A+')] }],
+      });
+      const malformedRows = [
+        ['Academic Year 2026 -2027 (ODD SEMESTER)'],
+        ['Consolidated Result and Grade Details'],
+        ['Department of Chemistry (PG)'],
+        [],
+        ['S.No', 'Register Number', 'Name of the Student', '26PCHM11 Organic Chemistry', '', '', '', ''],
+        ['', '', '', 'Internal', 'External', 'Total', 'Result', 'Grade'],
+        ['1', 'MEX4001', 'BROKEN SHEET STUDENT', '40', '41', '81', 'Pass', 'A+'],
+      ];
+      const { bytes } = await buildWorkbookBytes([
+        { name: 'Maths', rows: parseCsv(validSheet) },
+        { name: 'Chemistry', rows: malformedRows },
+      ]);
+
+      let error = null;
+      try {
+        await parseResultWorkbook(bytes, 'mixed.xlsx');
+      } catch (caught) {
+        error = caught;
+      }
+      assert(error instanceof ResultDataError, 'Expected a ResultDataError for a malformed result sheet');
+      assert(error.message.includes('Chemistry'), 'Error should name the broken worksheet');
+      assert(error.message.includes('mixed.xlsx'), 'Error should name the workbook');
+    });
+
+    test('Excel workbook: no usable result sheet or corrupted bytes produces a clear error', async () => {
+      const { bytes: noResultBytes } = await buildWorkbookBytes([
+        { name: 'Cover', rows: [['Result Portal'], ['This workbook has no result table.']] },
+      ]);
+
+      let noSheetError = null;
+      try {
+        await parseResultWorkbook(noResultBytes, 'cover.xlsx');
+      } catch (caught) {
+        noSheetError = caught;
+      }
+      assert(noSheetError instanceof ResultDataError && noSheetError.code === 'NO_RESULT_SHEET', `Expected NO_RESULT_SHEET, got ${noSheetError && noSheetError.code}: ${noSheetError && noSheetError.message}`);
+
+      let junkError = null;
+      try {
+        await parseResultWorkbook(new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]), 'junk.xlsx');
+      } catch (caught) {
+        junkError = caught;
+      }
+      assert(
+        junkError instanceof ResultDataError && ['EXCEL_READ_ERROR', 'NO_RESULT_SHEET'].includes(junkError.code),
+        `Random bytes should fail with a clear workbook error, got ${junkError && junkError.code}: ${junkError && junkError.message}`,
+      );
+
+      const validSheet = buildCsv({
+        subjects: ['26PCMA11 Group Theory'],
+        rows: [{ sno: '1', register: 'MEX5001', name: 'TRUNCATED TEST', marks: [m('40', '41', '81', 'Pass', 'A+')] }],
+      });
+      const { bytes: validBytes } = await buildWorkbookBytes([
+        { name: 'Maths', rows: parseCsv(validSheet) },
+      ]);
+      const truncated = validBytes.slice(0, Math.max(20, Math.floor(validBytes.length / 2)));
+
+      let corruptError = null;
+      try {
+        await parseResultWorkbook(truncated, 'broken.xlsx');
+      } catch (caught) {
+        corruptError = caught;
+      }
+      assert(
+        corruptError instanceof ResultDataError && ['EXCEL_READ_ERROR', 'NO_RESULT_SHEET'].includes(corruptError.code),
+        `A truncated workbook should fail with a clear error, got ${corruptError && corruptError.code}: ${corruptError && corruptError.message}`,
+      );
+      assert(corruptError.message.includes('broken.xlsx'), 'Corrupt workbook error should name the file');
+    });
+
+    /* ------------------------------------------------------------------ */
     /* Live folder checks (served over HTTP)                               */
     /* ------------------------------------------------------------------ */
 
@@ -695,11 +872,11 @@
         `Every file listed in results/index.json should load.\n${loaded.failedFiles.map((file) => `${file.name}: ${file.error.message}`).join('\n')}`,
       );
       eq(loaded.ignoredFiles, [], 'results/index.json contains invalid or duplicate entries');
-      assert(loaded.listedFiles.length >= 1, 'results/index.json lists no CSV files');
+      assert(loaded.listedFiles.length >= 1, 'results/index.json lists no result files');
       return loaded;
     }
 
-    test('The results folder manifest loads every class CSV and each follows the expected layout', async () => {
+    test('The results folder manifest loads every class file and each follows the expected layout', async () => {
       const loaded = await loadLiveFiles();
 
       for (const parsed of loaded.parsedFiles) {
@@ -724,7 +901,7 @@
       }
     });
 
-    test('Every live class CSV has full, unique register numbers (no Excel rounding or duplicates)', async () => {
+    test('Every live class file has full, unique register numbers (no Excel rounding or duplicates)', async () => {
       const loaded = await loadLiveFiles();
       const issues = [];
 
@@ -739,7 +916,7 @@
             }
           }
           issues.push(
-            `${parsed.source}: rounded register number ${[...new Set(rounded)].map((value) => `"${value}"`).join(', ')} found. Format the Register Number column as Text and re-export this CSV.`,
+            `${parsed.source}: rounded register number ${[...new Set(rounded)].map((value) => `"${value}"`).join(', ')} found. Format the Register Number column as Text in Excel and re-save this file as CSV or Excel.`,
           );
         }
 
